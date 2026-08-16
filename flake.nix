@@ -137,6 +137,8 @@
 
           # ---- LLVM 19-only shell (CUDA 13.2 toolkit, the active-work shell) ----
           v19Shell = pkgs.mkShell ((mkCudaEnv cuda19Root) // {
+            # CMake 4 removed compatibility with policy versions older than 3.5.
+            CMAKE_POLICY_VERSION_MINIMUM = "3.5";
             nativeBuildInputs = commonNativeInputs ++ [
               cuda19Root
               llvm19.clang
