@@ -34,7 +34,13 @@
           # NVIDIA driver (libcuda.so.1) is needed at runtime; it is *not* shimmed
           # in here — supply it via the system or extend LD_LIBRARY_PATH yourself
           # before running CUDA programs.
-          cuda19Root = pkgs.cudaPackages_13_2.cudatoolkit;
+          cuda19Toolkit = pkgs.cudaPackages_13_2.cudatoolkit;
+          cuda19NvptxCompiler = pkgs.cudaPackages_13_2.libnvptxcompiler;
+          # Compose the separately packaged nvPTX compiler into the CUDA root.
+          cuda19Root = pkgs.symlinkJoin {
+            name = "cuda-13.2-with-nvptxcompiler";
+            paths = [ cuda19Toolkit cuda19NvptxCompiler ];
+          };
           cuda7Root = pkgs.cudaPackages_12_9.cudatoolkit;
 
           toolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
