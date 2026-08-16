@@ -87,6 +87,7 @@
           v19BuildInputs = [
             pkgs.openssl
             pkgs.libxml2
+            pkgs.fontconfig
             pkgs.zlib
             pkgs.ncurses
             pkgs.stdenv.cc.cc.lib
