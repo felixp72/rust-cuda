@@ -36,10 +36,16 @@
           # before running CUDA programs.
           cuda19Toolkit = pkgs.cudaPackages_13_2.cudatoolkit;
           cuda19NvptxCompiler = pkgs.cudaPackages_13_2.libnvptxcompiler;
+          cuda19Cudnn = pkgs.cudaPackages_13_2.cudnn;
           # Compose the separately packaged nvPTX compiler into the CUDA root.
           cuda19Root = pkgs.symlinkJoin {
-            name = "cuda-13.2-with-nvptxcompiler";
-            paths = [ cuda19Toolkit cuda19NvptxCompiler ];
+            name = "cuda-13.2-complete";
+            paths = [
+              cuda19Toolkit
+              cuda19NvptxCompiler
+              cuda19Cudnn.include
+              cuda19Cudnn.lib
+            ];
           };
           cuda7Root = pkgs.cudaPackages_12_9.cudatoolkit;
 
