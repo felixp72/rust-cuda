@@ -47,7 +47,12 @@
               cuda19Cudnn.lib
             ];
           };
-          cuda7Root = pkgs.cudaPackages_12_9.cudatoolkit;
+          cuda7Toolkit = pkgs.cudaPackages_12_9.cudatoolkit;
+          cuda7Cudnn = pkgs.cudaPackages_12_9.cudnn;
+          cuda7Root = pkgs.symlinkJoin {
+            name = "cuda-12.9-with-cudnn";
+            paths = [ cuda7Toolkit cuda7Cudnn.include cuda7Cudnn.lib ];
+          };
 
           toolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
 
@@ -87,6 +92,22 @@
             pkgs.cmake
             pkgs.ninja
           ];
+          v7NativeInputs = [
+            toolchain
+            pkgsLlvm7.pkg-config
+            pkgsLlvm7.cmake
+            pkgsLlvm7.ninja
+          ];
+          llvm7RuntimeLibs = [
+            "${pkgsLlvm7.ncurses.out}/lib"
+            "${pkgsLlvm7.libxml2.out}/lib"
+            "${pkgsLlvm7.zlib.out}/lib"
+            "${pkgsLlvm7.stdenv.cc.cc.lib}/lib"
+          ];
+          llvm7CargoWrapper = pkgs.writeShellScriptBin "cargo" ''
+            export LD_LIBRARY_PATH="${lib.concatStringsSep ":" llvm7RuntimeLibs}:''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+            exec ${toolchain}/bin/cargo "$@"
+          '';
           # The v19 shell uses unstable's runtime libs (modern glibc). The v7 shell has
           # to match LLVM 7's glibc generation (23.05), otherwise ncurses/libstdc++ from
           # unstable demand GLIBC_2.38+ symbols LLVM 7's linked glibc 2.37 doesn't have.
@@ -101,6 +122,7 @@
           v7BuildInputs = [
             pkgsLlvm7.openssl
             pkgsLlvm7.libxml2
+            pkgsLlvm7.fontconfig
             pkgsLlvm7.zlib
             pkgsLlvm7.ncurses
             pkgsLlvm7.stdenv.cc.cc.lib
@@ -118,11 +140,12 @@
 
           # ---- LLVM 7-only shell (CUDA 12.9 toolkit) ----
           v7Shell = pkgs.mkShell ((mkCudaEnv cuda7Root) // {
-            nativeBuildInputs = commonNativeInputs ++ [
+            nativeBuildInputs = v7NativeInputs ++ [
               cuda7Root
               llvm7Bin
               llvm7Dev
               llvm7CompatTools
+              llvm7CargoWrapper
               pkgsLlvm7.llvmPackages_7.clang
               pkgsLlvm7.llvmPackages_7.libclang
             ];
@@ -132,9 +155,10 @@
             # fall back to scanning system paths and pick up an apt-installed LLVM 19
             # with deps the v7 shell's LD_LIBRARY_PATH doesn't satisfy.
             LIBCLANG_PATH = "${pkgsLlvm7.lib.getLib pkgsLlvm7.llvmPackages_7.libclang}/lib";
+            CUDNN_INCLUDE_DIR = "${cuda7Root}/include";
             shellHook = ''
               export PATH="${llvm7CompatTools}/bin:${llvm7Bin}/bin:${llvm7Dev}/bin:${cuda7Root}/bin:${cuda7Root}/nvvm/bin:$PATH"
-              export LD_LIBRARY_PATH="${cuda7Root}/nvvm/lib:${cuda7Root}/nvvm/lib64:${cuda7Root}/lib64:${cuda7Root}/lib:${pkgsLlvm7.ncurses.out}/lib:${pkgsLlvm7.libxml2.out}/lib:${pkgsLlvm7.zlib.out}/lib:${pkgsLlvm7.stdenv.cc.cc.lib}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+              unset LD_LIBRARY_PATH
 
               echo "rust-cuda llvm7 shell (${system})"
               echo "  CUDA_HOME=$CUDA_HOME"
